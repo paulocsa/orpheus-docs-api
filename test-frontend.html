@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Teste Orpheus API</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 2rem; }
+    form { margin-bottom: 2rem; padding: 1rem; border: 1px solid #ccc; border-radius: 8px; max-width: 500px; }
+    label { display: block; margin-top: 1rem; }
+    input, textarea, select { width: 100%; padding: 0.5rem; margin-top: 0.2rem; }
+    button { margin-top: 1rem; padding: 0.5rem 1rem; }
+    .result { margin-top: 1rem; color: green; }
+    .error { color: red; }
+  </style>
+</head>
+<body>
+  <h1>Teste Orpheus API</h1>
+
+  <div id="categoriasList" style="margin-bottom:2rem;"></div>
+
+  <form id="categoriaForm">
+    <h2>Criar Categoria</h2>
+    <label>Nome:
+      <input type="text" name="nome" required />
+    </label>
+    <button type="submit">Criar Categoria</button>
+    <div class="result" id="categoriaResult"></div>
+  </form>
+
+  <form id="documentoForm">
+    <h2>Criar Documento</h2>
+    <label>Categoria:
+      <select name="categoriaId" id="categoriaSelect" required></select>
+    </label>
+    <label>Nome:
+      <input type="text" name="nome" required />
+    </label>
+    <label>Número Identificação:
+      <input type="text" name="numeroIdentificacao" required />
+    </label>
+    <label>Responsável Interno:
+      <input type="text" name="responsavelInterno" required />
+    </label>
+    <label>Status:
+      <select name="status" required>
+        <option value="Válido">Válido</option>
+        <option value="Expirado">Expirado</option>
+        <option value="Em Renovação">Em Renovação</option>
+      </select>
+    </label>
+    <label>Observações:
+      <textarea name="observacoes"></textarea>
+    </label>
+    <label>Data Emissão:
+      <input type="date" name="dataEmissao" required />
+    </label>
+    <label>Data Vencimento:
+      <input type="date" name="dataVencimento" required />
+    </label>
+    <label>Anexar PDF:
+      <input type="file" name="pdf" accept="application/pdf" required />
+    </label>
+    <button type="submit">Criar Documento</button>
+    <div class="result" id="documentoResult"></div>
+  </form>
+
+  <form id="atualizarDocumentoForm" style="margin-bottom:2rem;">
+    <h2>Atualizar Documento</h2>
+    <label>ID do Documento:
+      <input type="text" name="id" id="atualizarId" required />
+    </label>
+    <label>Novo Status:
+      <select name="status" id="atualizarStatus" required>
+        <option value="Válido">Válido</option>
+        <option value="Expirado">Expirado</option>
+        <option value="Em Renovação">Em Renovação</option>
+      </select>
+    </label>
+    <label>Novo PDF (opcional):
+      <input type="file" name="pdf" id="atualizarPdf" accept="application/pdf" />
+    </label>
+    <button type="submit">Atualizar Documento</button>
+    <div class="result" id="atualizarDocumentoResult"></div>
+  </form>
+
+  <div id="documentosList" style="margin-bottom:2rem;"></div>
+
+  <script>
+    // Ajuste a URL base conforme necessário
+    const API_BASE = 'http://localhost:3000';
+
+    async function carregarCategorias() {
+      const listDiv = document.getElementById('categoriasList');
+      const select = document.getElementById('categoriaSelect');
+      listDiv.textContent = 'Carregando categorias...';
+      select.innerHTML = '<option value="">Selecione</option>';
+      try {
+        const res = await fetch(`${API_BASE}/categorias`);
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          listDiv.innerHTML = '<b>Categorias cadastradas:</b><ul>' + data.map(cat => `<li>${cat.nome} <small style=\"color:#888\">(${cat._id})</small></li>`).join('') + '</ul>';
+          data.forEach(cat => {
+            const opt = document.createElement('option');
+            opt.value = cat._id;
+            opt.textContent = cat.nome;
+            select.appendChild(opt);
+          });
+        } else {
+          listDiv.textContent = 'Nenhuma categoria encontrada.';
+        }
+      } catch (err) {
+        listDiv.textContent = 'Erro ao carregar categorias: ' + err.message;
+      }
+    }
+    carregarCategorias();
+
+    async function carregarDocumentos() {
+      const listDiv = document.getElementById('documentosList');
+      listDiv.textContent = 'Carregando documentos...';
+      try {
+        const res = await fetch(`${API_BASE}/documentos`);
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          listDiv.innerHTML = '<b>Documentos cadastrados:</b><ul>' +
+            data.map(doc => `<li><b>${doc.nome}</b> <small style=\"color:#888\"><span class='doc-id-copy' data-id='${doc._id}' style='cursor:pointer;text-decoration:underline;'>(${doc._id})</span></small><br>Nº: ${doc.numeroIdentificacao}<br>Status: ${doc.status}<br>Responsável: ${doc.responsavelInterno}<br>Categoria: ${doc.categoriaId?.nome || doc.categoriaId || '-'}<br>PDF: ${doc.arquivos && doc.arquivos.length ? `<a href='${doc.arquivos[0].pathStorage}' target='_blank'>Abrir PDF</a>` : 'Nenhum'}<br>Emissão: ${doc.dataEmissao ? new Date(doc.dataEmissao).toLocaleDateString() : '-'}<br>Vencimento: ${doc.dataVencimento ? new Date(doc.dataVencimento).toLocaleDateString() : '-'}<br>Histórico: <pre style='background:#f4f4f4;padding:4px;'>${doc.historico && doc.historico.length ? doc.historico.map(h => `${h.dataAcao}: ${h.descricao}`).join('\n') : 'Nenhum'}</pre></li>`).join('<hr>') + '</ul>';
+        } else {
+          listDiv.textContent = 'Nenhum documento encontrado.';
+        }
+      } catch (err) {
+        listDiv.textContent = 'Erro ao carregar documentos: ' + err.message;
+      }
+    }
+    carregarDocumentos();
+
+    document.getElementById('categoriaForm').onsubmit = async function(e) {
+      e.preventDefault();
+      const nome = this.nome.value;
+      const resultDiv = document.getElementById('categoriaResult');
+      resultDiv.textContent = '';
+      try {
+        const res = await fetch(`${API_BASE}/categorias`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nome })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          resultDiv.textContent = 'Categoria criada! ID: ' + data._id;
+          resultDiv.className = 'result';
+          carregarCategorias(); // Atualiza lista após criar
+        } else {
+          resultDiv.textContent = 'Erro: ' + (data.message || JSON.stringify(data));
+          resultDiv.className = 'result error';
+        }
+      } catch (err) {
+        resultDiv.textContent = 'Erro: ' + err.message;
+        resultDiv.className = 'result error';
+      }
+    };
+
+    document.getElementById('documentoForm').onsubmit = async function(e) {
+      e.preventDefault();
+      const form = this;
+      const resultDiv = document.getElementById('documentoResult');
+      resultDiv.textContent = '';
+      const pdfFile = form.pdf.files[0];
+      if (!pdfFile) {
+        resultDiv.textContent = 'Erro: Arquivo PDF não enviado';
+        resultDiv.className = 'result error';
+        return;
+      }
+      const formData = new FormData();
+      formData.append('pdf', pdfFile);
+      formData.append('categoriaId', form.categoriaId.value);
+      formData.append('nome', form.nome.value);
+      formData.append('numeroIdentificacao', form.numeroIdentificacao.value);
+      formData.append('responsavelInterno', form.responsavelInterno.value);
+      formData.append('status', form.status.value);
+      formData.append('observacoes', form.observacoes.value);
+      formData.append('dataEmissao', form.dataEmissao.value);
+      formData.append('dataVencimento', form.dataVencimento.value);
+      try {
+        const res = await fetch(`${API_BASE}/documentos`, {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+        if (res.ok) {
+          resultDiv.textContent = 'Documento criado! ID: ' + data._id;
+          resultDiv.className = 'result';
+          carregarDocumentos(); // Atualiza lista após criar
+        } else {
+          resultDiv.textContent = 'Erro: ' + (data.message || JSON.stringify(data));
+          resultDiv.className = 'result error';
+        }
+      } catch (err) {
+        resultDiv.textContent = 'Erro: ' + err.message;
+        resultDiv.className = 'result error';
+      }
+    };
+
+    document.getElementById('atualizarDocumentoForm').onsubmit = async function(e) {
+      e.preventDefault();
+      const id = document.getElementById('atualizarId').value;
+      const status = document.getElementById('atualizarStatus').value;
+      const pdfFile = document.getElementById('atualizarPdf').files[0];
+      const resultDiv = document.getElementById('atualizarDocumentoResult');
+      resultDiv.textContent = '';
+      let body;
+      let headers;
+      let method = 'PUT';
+      let url = `${API_BASE}/documentos/${id}`;
+      if (pdfFile) {
+        body = new FormData();
+        body.append('status', status);
+        body.append('pdf', pdfFile);
+        headers = undefined; // FormData sets its own headers
+      } else {
+        body = JSON.stringify({ status });
+        headers = { 'Content-Type': 'application/json' };
+      }
+      try {
+        const res = await fetch(url, {
+          method,
+          headers,
+          body
+        });
+        const data = await res.json();
+        if (res.ok) {
+          resultDiv.textContent = 'Documento atualizado!';
+          resultDiv.className = 'result';
+          carregarDocumentos();
+        } else {
+          resultDiv.textContent = 'Erro: ' + (data.message || JSON.stringify(data));
+          resultDiv.className = 'result error';
+        }
+      } catch (err) {
+        resultDiv.textContent = 'Erro: ' + err.message;
+        resultDiv.className = 'result error';
+      }
+    };
+
+    // Adicional: preencher automaticamente o ID ao clicar em um documento
+    document.addEventListener('click', function(e) {
+      if (e.target.classList.contains('doc-id-copy')) {
+        document.getElementById('atualizarId').value = e.target.dataset.id;
+      }
+    });
+  </script>
+</body>
+</html>
