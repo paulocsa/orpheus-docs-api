@@ -28,10 +28,22 @@ export class DocumentosService {
         descricao: 'Documento inicial cadastrado no sistema.',
       },
     ];
-    // Remove o campo historico se vier na requisição
-    const { historico, ...rest } = dto as unknown as Record<string, unknown>;
+    // Remove o campo historico e arquivos se vier na requisição
+    const { historico, arquivos, ...rest } = dto as unknown as Record<string, any>;
+    // Garante que todas as URLs dos arquivos sejam https
+    const arquivosCorrigidos = Array.isArray(arquivos)
+      ? arquivos.map((a: any) => ({
+          ...a,
+          pathStorage:
+            typeof a.pathStorage === 'string'
+              ? a.pathStorage.replace(/^http:\/\//, 'https://')
+              : a.pathStorage,
+        }))
+      : [];
+
     const created = new this.documentoModel({
       ...rest,
+      arquivos: arquivosCorrigidos,
       historico: Array.isArray(historico) ? historico : historicoInicial,
     });
     return created.save();
